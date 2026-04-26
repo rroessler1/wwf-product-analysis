@@ -19,8 +19,13 @@ def run_pipeline(zipfile):
         display_mode=True,
     )
 
-    st.session_state["results"] = pipeline.main()
-    st.write("Processing Finished!")
+    try:
+        st.session_state["results"] = pipeline.main()
+        st.write("Processing Finished!")
+    except Exception as exc:
+        st.error(f"Processing failed: {exc}")
+        st.exception(exc)
+        raise
 
 
 # Streamlit UI
