@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from natsort import natsorted
 
 
-MAX_WORKERS = 15
+MAX_WORKERS = 8
 MAX_429_RETRIES = 5
 BASE_BACKOFF_SECONDS = 2
 
