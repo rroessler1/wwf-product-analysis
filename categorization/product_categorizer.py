@@ -2,6 +2,7 @@
 
 import pandas as pd
 from collections import defaultdict
+import settings
 
 
 from categorization.classification_is_grill_system_prompt import (
@@ -23,6 +24,7 @@ from utils import run_parallel_batches_with_retry
 
 
 class ProductCategorizer:
+    LENGTH_MISMATCH_RETRIES = 5
 
     def __init__(self):
         self.categorization_columns = []
@@ -109,17 +111,28 @@ class ProductCategorizer:
             )
 
         def categorize_batch(job: dict):
-            response = openai_client.categorize_products(job["names"])
-            if len(response.results) != len(job["indices"]):
-                raise ValueError(
-                    f"Batch {job['batch_id']} returned {len(response.results)} "
-                    f"results for {len(job['indices'])} inputs"
+            response = None
+            for attempt in range(self.LENGTH_MISMATCH_RETRIES + 1):
+                response = openai_client.categorize_products(job["names"])
+                if len(response.results) == len(job["indices"]):
+                    return response.results
+                print(
+                    f"Length mismatch in batch {job['batch_id']} (attempt {attempt + 1}/{self.LENGTH_MISMATCH_RETRIES + 1})"
                 )
-            return response.results
+                print(f"Product names: {job['names']}")
+                print(f"Returned results: {response.results}")
+            response_len = len(response.results) if response is not None else -1
+            raise ValueError(
+                f"Batch {job['batch_id']} returned {response_len} "
+                f"results for {len(job['indices'])} inputs"
+            )
 
         categorized_batches = run_parallel_batches_with_retry(
             category_batch_jobs,
             categorize_batch,
+            max_workers=openai_client.user_settings.get(
+                settings.MAX_WORKERS_SETTING_KEY
+            ),
         )
 
         category_results: list[dict[str, Any] | None] = [None] * len(product_names)
@@ -165,19 +178,30 @@ class ProductCategorizer:
                 )
 
         def classify_is_grill(job: dict):
-            batch_results = self.classify_is_grill_batch(
-                job["names"], job["category"], openai_client
-            )
-            if len(batch_results) != len(job["indices"]):
-                raise ValueError(
-                    f"Batch {job['batch_id']} returned {len(batch_results)} "
-                    f"results for {len(job['indices'])} inputs"
+            batch_results = None
+            for attempt in range(self.LENGTH_MISMATCH_RETRIES + 1):
+                batch_results = self.classify_is_grill_batch(
+                    job["names"], job["category"], openai_client
                 )
-            return batch_results
+                if len(batch_results) == len(job["indices"]):
+                    return batch_results
+                print(
+                    f"Length mismatch in batch {job['batch_id']} (attempt {attempt + 1}/{self.LENGTH_MISMATCH_RETRIES + 1})"
+                )
+                print(f"Product names: {job['names']}")
+                print(f"Returned results: {batch_results}")
+            result_len = len(batch_results) if batch_results is not None else -1
+            raise ValueError(
+                f"Batch {job['batch_id']} returned {result_len} "
+                f"results for {len(job['indices'])} inputs"
+            )
 
         grill_batches = run_parallel_batches_with_retry(
             grill_batch_jobs,
             classify_is_grill,
+            max_workers=openai_client.user_settings.get(
+                settings.MAX_WORKERS_SETTING_KEY
+            ),
         )
 
         for job in grill_batch_jobs:
