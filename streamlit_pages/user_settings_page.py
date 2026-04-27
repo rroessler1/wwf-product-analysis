@@ -37,6 +37,16 @@ def show_settings_page():
             help="Enter the exact name of the OpenAI Text model to use (e.g. gpt-4.1-mini).",
         )
 
+        st.number_input(
+            "Max Parallel Workers",
+            min_value=1,
+            max_value=32,
+            step=1,
+            value=int(current_settings[settings.MAX_WORKERS_SETTING_KEY]),
+            key="temp_max_workers",
+            help="Controls how many OpenAI requests can run in parallel.",
+        )
+
         api_key_placeholder = "Key is currently set. Leave blank to keep existing key."
 
         st.text_input(
@@ -69,6 +79,7 @@ def apply_settings():
         settings.IMAGE_MODEL_SETTING_KEY: st.session_state.temp_image_model,
         settings.TEXT_MODEL_SETTING_KEY: st.session_state.temp_text_model,
         settings.API_KEY_SETTING_KEY: final_api_key,
+        settings.MAX_WORKERS_SETTING_KEY: int(st.session_state.temp_max_workers),
     }
 
     # 4. Save the new configuration and update session state

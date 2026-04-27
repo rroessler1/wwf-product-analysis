@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from natsort import natsorted
 
 
-MAX_WORKERS = 8
+MAX_WORKERS = 4
 MAX_429_RETRIES = 5
 BASE_BACKOFF_SECONDS = 2
 
@@ -68,6 +68,7 @@ def run_parallel_batches_with_retry(
     batch_jobs: list[dict[str, Any]],
     call_fn: Callable[[dict[str, Any]], Any],
     progress_callback=None,
+    max_workers: int | None = None,
 ) -> dict[str, Any]:
     """
     Runs batches in parallel and retries only 429-failed batch IDs.
@@ -76,13 +77,15 @@ def run_parallel_batches_with_retry(
         job["batch_id"]: job for job in batch_jobs
     }
     successful_results: dict[str, Any] = {}
+    worker_count = max_workers if max_workers is not None else MAX_WORKERS
+    worker_count = max(1, int(worker_count))
 
     for attempt in range(MAX_429_RETRIES + 1):
         if not pending_jobs:
             return successful_results
 
         failed_batch_ids: list[str] = []
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        with ThreadPoolExecutor(max_workers=worker_count) as executor:
             future_to_batch_id = {
                 executor.submit(call_fn, job): batch_id
                 for batch_id, job in pending_jobs.items()

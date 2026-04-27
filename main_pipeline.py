@@ -13,6 +13,7 @@ from llms.openai_client import OpenAIClient
 from llms.mock_client import MockLLM
 from result_saver import ResultSaver
 from settings import NUMBER_OF_CHATGPT_VALIDATIONS
+import settings
 import utils
 from utils import log_message, run_parallel_batches_with_retry
 from validation.validation_comparison import compare_validation
@@ -138,6 +139,9 @@ class Pipeline:
             batch_jobs=image_jobs,
             call_fn=lambda job: self.process_image(job["image_path"]),
             progress_callback=update_progress,
+            max_workers=self.openai_client.user_settings.get(
+                settings.MAX_WORKERS_SETTING_KEY, utils.MAX_WORKERS
+            ),
         )
 
         for job in image_jobs:
