@@ -65,7 +65,7 @@ class LeafletReader:
         paths = []
 
         for i, page in enumerate(pdf_doc):
-            image = page.render(scale=4).to_pil()
+            image = page.render(scale=2).to_pil()
             output_filename = os.path.join(output_dir, f"{pdf_name}_{i + 1}.png")
             image.save(output_filename, format="PNG")
             paths.append(output_filename)
